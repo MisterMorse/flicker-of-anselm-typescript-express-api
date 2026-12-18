@@ -1,8 +1,11 @@
+// Load .env before anything else reads process.env.
+import 'dotenv/config';
 import http from 'http';
 
 // It's so counterintuitive, but I have to import all of my TypeScript files
 // with this JS signature to match the compiled pattern from the configuration.
 import app from './app.js';
+import { connectToDB } from "./config/db.js";
 
 // First, I have to normalize a port into a number, string, or boolean.
 const normalizePort = (val: string): number | string | boolean => {
@@ -60,8 +63,12 @@ const onListening = (): void => {
     console.log(`🚀 Server safely listening on ${bind}!`);
 };
 
-// Now that the standard listeners are defined, I tell the server to listen and
-// attach the two defined listeners to their corresponding events.
-server.listen(port);
+// Before accepting any requests, I connect to the database. If it fails,
+// connectToDB exits the process, so the server never opens a port.
+await connectToDB();
+
+// Now that the standard listeners are defined and the database is ready, I
+// attach the two listeners to their corresponding events and start listening.
 server.on('error', onError);
 server.on('listening', onListening);
+server.listen(port);
