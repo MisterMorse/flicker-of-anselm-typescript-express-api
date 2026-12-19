@@ -4,5 +4,6 @@
   "semi": true,
   "tabWidth": 2,
   "bracketSpacing": true,
-  "trailingComma": "all"
+  "trailingComma": "all",
+  "endOfLine": "crlf"
 }
