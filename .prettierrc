@@ -1,9 +1,9 @@
 {
-  "singleQuote": false,
-  "jsxSingleQuote": false,
-  "semi": true,
-  "tabWidth": 4,
-  "bracketSpacing": true,
-  "trailingComma": "all",
-  "endOfLine": "crlf"
+    "singleQuote": false,
+    "jsxSingleQuote": false,
+    "semi": true,
+    "tabWidth": 4,
+    "bracketSpacing": true,
+    "trailingComma": "all",
+    "endOfLine": "crlf"
 }
