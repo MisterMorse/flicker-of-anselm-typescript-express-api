@@ -154,9 +154,98 @@ describe("POST /lighthouse", () => {
 });
 
 describe("GET /lighthouse", () => {
-    it("responds 404 because the router only handles POST", async () => {
-        const res = await request(app).get("/lighthouse");
+    beforeEach(() => {
+        vi.spyOn(console, "log").mockImplementation(() => {});
+        // The handler logs failed reads; keep test output clean.
+        vi.spyOn(console, "error").mockImplementation(() => {});
 
-        expect(res.status).toBe(404);
+        // Replace the database read with one matching document and no database.
+        vi.spyOn(LighthouseModel, "find").mockImplementation((async () => [
+            new LighthouseModel(validResult),
+        ]) as never);
+    });
+
+    it("responds 200 with the matching documents", async () => {
+        const res = await request(app)
+            .get("/lighthouse")
+            .query({ application: "codelahaina.dev" });
+
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(1);
+        expect(res.body[0]).toMatchObject(validResult);
+        expect(res.body[0]._id).toEqual(expect.any(String));
+    });
+
+    it("accepts a trailing slash", async () => {
+        const res = await request(app)
+            .get("/lighthouse/")
+            .query({ application: "codelahaina.dev" });
+
+        expect(res.status).toBe(200);
+    });
+
+    it("passes only the application to the model", async () => {
+        await request(app)
+            .get("/lighthouse")
+            .query({ application: "codelahaina.dev", metric: "lighthouse" });
+
+        expect(LighthouseModel.find).toHaveBeenCalledWith({
+            application: "codelahaina.dev",
+        });
+    });
+
+    it("responds 200 with an empty array when nothing matches", async () => {
+        vi.mocked(LighthouseModel.find).mockResolvedValueOnce([]);
+
+        const res = await request(app)
+            .get("/lighthouse")
+            .query({ application: "unknown.dev" });
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual([]);
+    });
+
+    it.each([
+        ["is missing", ""],
+        ["is empty", "?application="],
+        ["is repeated", "?application=a.dev&application=b.dev"],
+        ["is a query operator", "?application[$ne]=x"],
+    ])(
+        "responds 400 without calling the model when application %s",
+        async (_case, query) => {
+            const res = await request(app).get(`/lighthouse${query}`);
+
+            expect(res.status).toBe(400);
+            expect(res.body).toEqual({ message: "No application provided." });
+            expect(LighthouseModel.find).not.toHaveBeenCalled();
+        },
+    );
+
+    it("responds 500 when the database read fails, logging the cause but not exposing it", async () => {
+        vi.mocked(LighthouseModel.find).mockRejectedValueOnce(
+            new Error("connection lost"),
+        );
+
+        const res = await request(app)
+            .get("/lighthouse")
+            .query({ application: "codelahaina.dev" });
+
+        expect(res.status).toBe(500);
+        expect(res.body).toEqual({
+            message: "Error finding Lighthouse results.",
+        });
+        expect(console.error).toHaveBeenCalledWith(
+            expect.stringContaining("connection lost"),
+        );
+    });
+
+    it("does not log the request", async () => {
+        await request(app)
+            .get("/lighthouse")
+            .query({ application: "codelahaina.dev" })
+            .set("Authorization", "Bearer secret-token");
+
+        expect(console.log).not.toHaveBeenCalled();
+        expect(console.error).not.toHaveBeenCalled();
     });
 });

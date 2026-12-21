@@ -38,4 +38,25 @@ router.post("/", async (req: Request, res: Response) => {
     }
 });
 
+// Find Lighthouse results by application.
+router.get("/", async (req: Request, res: Response) => {
+    const { application } = req.query;
+
+    // Express parses ?application[$ne]=x into an object, which Mongoose would
+    // run as a query operator, so I only accept a non-empty string here.
+    if (typeof application !== "string" || application === "") {
+        res.status(400).json({ message: "No application provided." });
+        return;
+    }
+
+    try {
+        const results = await LighthouseModel.find({ application });
+        res.status(200).json(results);
+    } catch (error) {
+        // Keep the details in the server log, not in the response.
+        console.error(`Error finding Lighthouse results: ${error}`);
+        res.status(500).json({ message: "Error finding Lighthouse results." });
+    }
+});
+
 export default router;
